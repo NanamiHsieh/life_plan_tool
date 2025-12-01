@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FP 模擬器：經典清爽版</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --danger: #ef4444;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --border: #e5e7eb;
+            
+            /* 表頭配色 */
+            --header-elapsed-bg: #e0f2fe; /* 經過年數 (淺藍) */
+            --header-elapsed-text: #0369a1;
+            --header-year-bg: #374151;    /* 西元 (深灰) */
+            --header-year-text: #ffffff;
+
+            /* 內容配色 */
+            --bg-income-header: #fcd34d; 
+            --bg-income-row: #fffbeb;    
+            --bg-total-income: #fde68a;  
+            
+            --bg-expense-header: #86efac; 
+            --bg-expense-row: #f0fdf4;    
+            --bg-total-expense: #bbf7d0;  
+            
+            --bg-event-row: #fff7ed;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: #1f2937;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* 設定區塊 */
+        .config-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 1024px) { .config-section { grid-template-columns: 1fr; } }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        h2 { font-size: 1rem; border-bottom: 2px solid var(--border); padding-bottom: 8px; margin: 15px 0 10px 0; color: #374151; display: flex; justify-content: space-between; align-items: center;}
+        
+        .input-row { display: flex; gap: 5px; margin-bottom: 8px; }
+        input { padding: 6px; border: 1px solid var(--border); border-radius: 4px; font-size: 0.9rem; width: 100%; box-sizing: border-box;}
+        
+        .list-container { background: #f9fafb; border-radius: 6px; padding: 6px; max-height: 150px; overflow-y: auto; margin-bottom: 10px; border: 1px solid var(--border); }
+        .list-item { display: grid; grid-template-columns: 3fr 2fr 1.5fr 0.5fr; gap: 5px; align-items: center; background: white; padding: 5px 8px; border-radius: 4px; margin-bottom: 4px; font-size: 0.85rem; border: 1px solid #eee; }
+        
+        .btn { background: var(--primary); color: white; border: none; padding: 8px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+        .btn:hover { opacity: 0.9; }
+        .btn-add { padding: 6px 12px; font-size: 0.8rem; width: auto; white-space: nowrap; }
+        .btn-del { background: #fee2e2; color: var(--danger); padding: 2px 6px; font-weight: bold; cursor: pointer; border-radius: 4px; text-align: center; }
+
+        /* --- 表格樣式 --- */
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+            position: relative;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: white;
+            box-shadow: inset -5px 0 10px -5px rgba(0,0,0,0.1);
+            max-height: 80vh;
+        }
+
+        table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: max-content;
+            min-width: 100%;
+        }
+
+        th, td {
+            padding: 8px 12px;
+            text-align: right;
+            border-bottom: 1px solid #e5e7eb;
+            border-right: 1px solid #f3f4f6;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            height: 25px;
+        }
+
+        /* --- 雙層 Sticky Header --- */
+        
+        /* 第一層：經過年數 */
+        thead tr.row-elapsed th {
+            background-color: var(--header-elapsed-bg);
+            color: var(--header-elapsed-text);
+            position: sticky;
+            top: 0;
+            z-index: 35;
+            font-weight: bold;
+            border-bottom: 1px solid #bae6fd;
+            height: 30px;
+        }
+
+        /* 第二層：西元 */
+        thead tr.row-year th {
+            background-color: var(--header-year-bg);
+            color: var(--header-year-text);
+            position: sticky;
+            top: 47px; /* 30px height + padding adjustments */
+            z-index: 30;
+            font-weight: normal;
+            height: 30px;
+        }
+
+        /* 左側欄位設定 */
+        .col-name { min-width: 180px; max-width: 180px; text-align: left; }
+        .col-rate { min-width: 60px; max-width: 60px; text-align: center; color: #6b7280; font-size: 0.75rem;}
+
+        th.col-name, td.col-name {
+            position: sticky;
+            left: 0;
+            z-index: 20;
+            border-right: 1px solid #d1d5db;
+            background-color: inherit;
+        }
+
+        th.col-rate, td.col-rate {
+            position: sticky;
+            left: 205px;
+            z-index: 20;
+            border-right: 2px solid #9ca3af;
+            background-color: inherit;
+        }
+
+        /* 左上角交叉點 */
+        thead tr.row-elapsed th.col-name, 
+        thead tr.row-elapsed th.col-rate {
+            z-index: 40;
+            background-color: var(--header-elapsed-bg);
+            color: var(--header-elapsed-text);
+        }
+        
+        thead tr.row-year th.col-name,
+        thead tr.row-year th.col-rate {
+            z-index: 40;
+            background-color: var(--header-year-bg);
+            color: var(--header-year-text);
+        }
+
+        /* 顏色定義 */
+        .row-group-income { background-color: #fef3c7; font-weight: bold; color: #92400e; }
+        .row-item-income { background-color: #fffbeb; }
+        .row-total-income { background-color: #fde68a; font-weight: bold; border-top: 2px solid #d97706; }
+
+        .row-group-expense { background-color: #bbf7d0; font-weight: bold; color: #166534; }
+        .row-item-expense { background-color: #f0fdf4; }
+        .row-total-expense { background-color: #bbf7d0; font-weight: bold; border-top: 2px solid #15803d; }
+
+        .row-event { background-color: var(--bg-event-row); border-bottom: 2px solid #fdba74; }
+        .row-event td { color: #c2410c; font-weight: bold; font-size: 0.8rem; }
+        
+        .row-balance { background-color: #e0f2fe; font-weight: bold; color: #0369a1; border-top: 2px solid #0ea5e9; }
+        
+        .row-savings { background-color: #4f46e5; font-weight: bold; color: #ffffff; border-top: 2px solid #312e81; }
+        .row-savings td { color: #ffffff; }
+        .row-savings td.negative { background-color: #b91c1c !important; color: #ffffff !important; }
+
+        .stat-grid { display: flex; gap: 20px; margin-bottom: 15px; flex-wrap: wrap; }
+        .stat-val { font-size: 1.4rem; font-weight: bold; color: var(--primary); }
+        .stat-label { font-size: 0.9rem; color: #6b7280; margin-bottom: 4px; }
+        .unit-tag { font-size: 0.8rem; color: #9ca3af; font-weight: normal; margin-left: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    <div class="config-section">
+        <div class="card">
+            <h1 style="font-size:1.2rem; color:var(--primary); margin:0;">1. 成員與資產</h1>
+            
+            <h2>家庭成員</h2>
+            <div class="input-row">
+                <input type="text" id="memName" placeholder="稱謂" style="flex:2">
+                <input type="number" id="memAge" placeholder="年齡" style="flex:1">
+                <button class="btn btn-add" onclick="addMember()">新增</button>
+            </div>
+            <div class="list-container" id="memberList"></div>
+
+            <h2>基礎設定 (單位：萬元)</h2>
+            <div class="input-row">
+                <label style="flex:2; align-self:center; font-size:0.9rem;">起始年份 (西元)</label>
+                <input type="number" id="startYear" value="2025" style="flex:1">
+            </div>
+            <div class="input-row">
+                <label style="flex:2; align-self:center; font-size:0.9rem;">目前儲蓄餘額</label>
+                <input type="number" id="currentAssets" value="300" style="flex:1">
+            </div>
+            <div class="input-row">
+                <label style="flex:2; align-self:center; font-size:0.9rem;">儲蓄變動率/投報率 (%)</label>
+                <input type="number" id="roi" value="5" step="0.5" style="flex:1">
+            </div>
+        </div>
+
+        <div class="card">
+            <h1 style="font-size:1.2rem; color:var(--primary); margin:0;">2. 收支與事件</h1>
+            
+            <h2>收入項目 (單位：萬元)</h2>
+            <div class="input-row">
+                <input type="text" id="incName" placeholder="項目" style="flex:2">
+                <input type="number" id="incAmount" placeholder="金額" style="flex:1.5">
+                <input type="number" id="incRate" placeholder="%" style="flex:1" title="成長率" value="1">
+                <button class="btn btn-add" onclick="addIncome()">新增</button>
+            </div>
+            <div class="list-container" id="incomeList" style="height:80px;"></div>
+
+            <h2>支出項目 (單位：萬元)</h2>
+            <div class="input-row">
+                <input type="text" id="expName" placeholder="項目" style="flex:2">
+                <input type="number" id="expAmount" placeholder="金額" style="flex:1.5">
+                <input type="number" id="expRate" placeholder="%" style="flex:1" title="變動率" value="1">
+                <button class="btn btn-add" onclick="addExpense()">新增</button>
+            </div>
+            <div class="list-container" id="expenseList" style="height:80px;"></div>
+
+            <h2>一次性事件 (單位：萬元)</h2>
+            <div class="input-row">
+                <input type="number" id="evtYear" placeholder="年份" style="flex:1.2" value="2028">
+                <input type="text" id="evtName" placeholder="事件" style="flex:2">
+                <input type="number" id="evtCost" placeholder="金額" style="flex:1.2">
+                <button class="btn btn-add" onclick="addEvent()">新增</button>
+            </div>
+            <div class="list-container" id="eventList" style="height:80px;"></div>
+        </div>
+    </div>
+
+    <button class="btn" style="padding:15px; font-size:1.1rem;" onclick="calculate()">📊 產生詳細報表</button>
+
+    <div class="card">
+        <div class="stat-grid">
+            <div>
+                <div class="stat-label">期末儲蓄餘額 <span class="unit-tag">(萬元)</span></div>
+                <div class="stat-val" id="finalAsset">0</div>
+            </div>
+            <div>
+                <div class="stat-label">儲蓄最高點 <span class="unit-tag">(萬元)</span></div>
+                <div class="stat-val" id="peakAsset">0</div>
+            </div>
+            <div>
+                <div class="stat-label">破產/赤字年份</div>
+                <div class="stat-val" id="fireYear" style="color:#10b981">-</div>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table id="resultTable">
+                </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 初始資料 ---
+    let members = [{ name: '高木智之(本人)', age: 30 }, { name: '高木梨花(妻)', age: 28 }];
+    let incomes = [
+        { name: '智之様の給与収入', amount: 357, rate: 1.0 },
+        { name: '梨花様の給与収入', amount: 241, rate: 1.0 },
+        { name: '児童手当', amount: 10, rate: 0.0 }
+    ];
+    let expenses = [
+        { name: '基本生活費', amount: 300, rate: 1.0 },
+        { name: '住居費', amount: 156, rate: 0.0 },
+        { name: '生命保険料', amount: 26, rate: 0.0 },
+        { name: '教育費', amount: 0, rate: 2.0 }
+    ];
+    let events = [
+        { year: 2028, name: '車検', cost: 10 },
+        { year: 2030, name: '入学金', cost: 50 }
+    ];
+
+    // --- 管理函數 ---
+    function renderList(data, containerId, type) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = '';
+        data.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = 'list-item';
+            let content = '';
+            if (type === 'member') content = `<span>${item.name}</span><span>${item.age}歲</span><span></span>`;
+            else if (type === 'event') content = `<span>${item.year}</span><span>${item.name}</span><span>${item.cost}</span>`;
+            else content = `<span>${item.name}</span><span>${item.amount}</span><span>${item.rate}%</span>`;
+            div.innerHTML = `${content}<div class="btn-del" onclick="deleteItem('${type}', ${index})">×</div>`;
+            container.appendChild(div);
+        });
+    }
+
+    function deleteItem(type, index) {
+        if (type === 'income') incomes.splice(index, 1);
+        if (type === 'expense') expenses.splice(index, 1);
+        if (type === 'member') members.splice(index, 1);
+        if (type === 'event') events.splice(index, 1);
+        refreshAll();
+    }
+
+    function pushData(arr, fields) {
+        const n = document.getElementById(fields.name).value;
+        const v1 = parseFloat(document.getElementById(fields.val1).value);
+        const v2 = fields.val2 ? parseFloat(document.getElementById(fields.val2).value) : 0;
+        if(n && !isNaN(v1)) {
+            if(fields.val2) arr.push({name:n, amount:v1, rate:v2});
+            else arr.push({name:n, age:v1});
+            refreshAll();
+            document.getElementById(fields.name).value = '';
+            document.getElementById(fields.val1).value = '';
+        }
+    }
+
+    function addMember() { pushData(members, {name: 'memName', val1: 'memAge'}); }
+    function addIncome() { pushData(incomes, {name: 'incName', val1: 'incAmount', val2: 'incRate'}); }
+    function addExpense() { pushData(expenses, {name: 'expName', val1: 'expAmount', val2: 'expRate'}); }
+    function addEvent() { 
+        const y = parseInt(document.getElementById('evtYear').value);
+        const n = document.getElementById('evtName').value;
+        const c = parseFloat(document.getElementById('evtCost').value);
+        if(y && n && !isNaN(c)) { events.push({year:y, name:n, cost:c}); refreshAll(); }
+    }
+
+    function refreshAll() {
+        renderList(members, 'memberList', 'member');
+        renderList(incomes, 'incomeList', 'income');
+        renderList(expenses, 'expenseList', 'expense');
+        renderList(events, 'eventList', 'event');
+    }
+
+    // --- 核心計算 ---
+    function calculate() {
+        const initAssets = parseFloat(document.getElementById('currentAssets').value);
+        const roi = parseFloat(document.getElementById('roi').value) / 100;
+        let startYearInput = parseInt(document.getElementById('startYear').value);
+        const startYear = isNaN(startYearInput) ? new Date().getFullYear() : startYearInput;
+        const duration = 60; 
+
+        let years = [];
+        let memberAges = members.map(() => []);
+        
+        let incomeDetails = incomes.map(item => ({ name: item.name, rate: item.rate, data: [], currentAmount: item.amount }));
+        let expenseDetails = expenses.map(item => ({ name: item.name, rate: item.rate, data: [], currentAmount: item.amount }));
+
+        let totalIncomes = [];
+        let totalExpenses = [];
+        let eventRow = { costs: [], names: [] };
+        
+        let annualBalances = []; 
+        let savingsBalances = []; 
+        
+        let currentSavings = initAssets;
+        let maxSavings = -Infinity;
+        let bankruptcyYear = null;
+
+        for (let i = 0; i < duration; i++) {
+            const year = startYear + i; 
+            years.push(year);
+            members.forEach((m, idx) => memberAges[idx].push(m.age + i));
+
+            // Income
+            let yearTotalInc = 0;
+            incomeDetails.forEach(item => {
+                item.data.push(Math.round(item.currentAmount));
+                yearTotalInc += item.currentAmount;
+                item.currentAmount *= (1 + item.rate / 100);
+            });
+            totalIncomes.push(Math.round(yearTotalInc));
+
+            // Expense
+            let yearTotalExp = 0;
+            expenseDetails.forEach(item => {
+                item.data.push(Math.round(item.currentAmount));
+                yearTotalExp += item.currentAmount;
+                item.currentAmount *= (1 + item.rate / 100);
+            });
+            totalExpenses.push(Math.round(yearTotalExp));
+
+            // Events
+            let yEvents = events.filter(e => e.year === year);
+            let eCost = yEvents.reduce((s, e) => s + e.cost, 0);
+            eventRow.costs.push(eCost);
+            eventRow.names.push(yEvents.map(e=>e.name).join('/'));
+
+            // Calc
+            let totalYearExpense = yearTotalExp + eCost;
+            let netFlow = yearTotalInc - totalYearExpense;
+            annualBalances.push(Math.round(netFlow));
+
+            let investReturn = currentSavings * roi;
+            let nextSavings = currentSavings + investReturn + netFlow;
+            
+            savingsBalances.push(Math.round(nextSavings));
+
+            if(nextSavings > maxSavings) maxSavings = nextSavings;
+            if(nextSavings < 0 && !bankruptcyYear) bankruptcyYear = year;
+            currentSavings = nextSavings;
+        }
+
+        // --- 生成 HTML ---
+        let html = '';
+        let elapsedHeaders = years.map((y, i) => i === 0 ? '基準年' : i);
+
+        // Header 1 (Elapsed)
+        html += `<thead><tr class="row-elapsed">
+            <th class="col-name">經過年數</th>
+            <th class="col-rate">-</th>
+            ${elapsedHeaders.map(v => `<th>${v}</th>`).join('')}
+        </tr>`;
+        // Header 2 (Year)
+        html += `<tr class="row-year">
+            <th class="col-name">西元 (單位:萬元)</th>
+            <th class="col-rate">設定</th>
+            ${years.map(y => `<th>${y}</th>`).join('')}
+        </tr></thead><tbody>`;
+
+        // Members
+        members.forEach((m, idx) => {
+            html += `<tr>
+                <td class="col-name">${m.name} (歲)</td>
+                <td class="col-rate">-</td>
+                ${memberAges[idx].map(a => `<td style="color:#9ca3af; font-size:0.8rem;">${a}</td>`).join('')}
+            </tr>`;
+        });
+
+        // Event Row (放在成員與收入中間)
+        html += `<tr class="row-event">
+            <td class="col-name">一時支出(事件)</td>
+            <td class="col-rate">-</td>
+            ${eventRow.costs.map((c, i) => c > 0 ? `<td style="font-weight:bold;">${c}<br><span style="font-size:0.7rem">${eventRow.names[i]}</span></td>` : `<td></td>`).join('')}
+        </tr>`;
+
+        // Income Section
+        html += `<tr class="row-group-income"><td class="col-name">【收入】</td><td class="col-rate">變動率</td><td colspan="${duration}"></td></tr>`;
+        incomeDetails.forEach(item => {
+            html += `<tr class="row-item-income">
+                <td class="col-name">${item.name}</td>
+                <td class="col-rate">${item.rate}%</td>
+                ${item.data.map(v => `<td>${v}</td>`).join('')}
+            </tr>`;
+        });
+        html += `<tr class="row-total-income">
+            <td class="col-name">收入合計</td>
+            <td class="col-rate">-</td>
+            ${totalIncomes.map(v => `<td>${v}</td>`).join('')}
+        </tr>`;
+
+        // Expense Section
+        html += `<tr class="row-group-expense"><td class="col-name">【支出】</td><td class="col-rate">變動率</td><td colspan="${duration}"></td></tr>`;
+        expenseDetails.forEach(item => {
+            html += `<tr class="row-item-expense">
+                <td class="col-name">${item.name}</td>
+                <td class="col-rate">${item.rate}%</td>
+                ${item.data.map(v => `<td>${v}</td>`).join('')}
+            </tr>`;
+        });
+        html += `<tr class="row-total-expense">
+            <td class="col-name">支出合計</td>
+            <td class="col-rate">-</td>
+            ${totalExpenses.map((v, i) => `<td>${v + eventRow.costs[i]}</td>`).join('')}
+        </tr>`;
+
+        // Annual Balance
+        html += `<tr class="row-balance">
+            <td class="col-name">年間收支 (收-支)</td>
+            <td class="col-rate">-</td>
+            ${annualBalances.map(v => `<td style="color:${v<0?'#ef4444':'#0369a1'}">${v}</td>`).join('')}
+        </tr>`;
+
+        // Savings Balance
+        html += `<tr class="row-savings">
+            <td class="col-name">儲蓄餘額</td>
+            <td class="col-rate">${Math.round(roi*100)}%</td>
+            ${savingsBalances.map(v => `<td class="${v<0?'negative':''}">${v}</td>`).join('')}
+        </tr>`;
+
+        html += `</tbody>`;
+
+        document.getElementById('resultTable').innerHTML = html;
+        document.getElementById('finalAsset').innerText = Math.round(currentSavings);
+        document.getElementById('peakAsset').innerText = Math.round(maxSavings);
+        document.getElementById('fireYear').innerText = bankruptcyYear ? bankruptcyYear + "年" : "無";
+        document.getElementById('fireYear').style.color = bankruptcyYear ? '#ef4444' : '#10b981';
+    }
+
+    refreshAll();
+    calculate();
+</script>
+</body>
+</html>
