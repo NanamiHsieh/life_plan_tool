@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FP 模擬器：經典清爽版</title>
+    <title>個人財務 FP 模擬器</title>
     <style>
         :root {
             --primary: #4f46e5;
@@ -276,22 +276,21 @@
 </div>
 
 <script>
-    // --- 初始資料 ---
-    let members = [{ name: '高木智之(本人)', age: 30 }, { name: '高木梨花(妻)', age: 28 }];
+    // --- 初始資料 (還原為通用範例) ---
+    let members = [{ name: '本人', age: 30 }, { name: '伴侶', age: 28 }];
     let incomes = [
-        { name: '智之様の給与収入', amount: 357, rate: 1.0 },
-        { name: '梨花様の給与収入', amount: 241, rate: 1.0 },
-        { name: '児童手当', amount: 10, rate: 0.0 }
+        { name: '本人薪資', amount: 80, rate: 3.0 },
+        { name: '伴侶薪資', amount: 60, rate: 3.0 },
+        { name: '股息收入', amount: 10, rate: 5.0 }
     ];
     let expenses = [
-        { name: '基本生活費', amount: 300, rate: 1.0 },
-        { name: '住居費', amount: 156, rate: 0.0 },
-        { name: '生命保険料', amount: 26, rate: 0.0 },
-        { name: '教育費', amount: 0, rate: 2.0 }
+        { name: '房租/房貸', amount: 40, rate: 0.0 },
+        { name: '基本生活費', amount: 50, rate: 2.0 },
+        { name: '保險', amount: 10, rate: 0.0 }
     ];
     let events = [
-        { year: 2028, name: '車検', cost: 10 },
-        { year: 2030, name: '入学金', cost: 50 }
+        { year: 2027, name: '結婚', cost: 80 },
+        { year: 2030, name: '買房頭期', cost: 300 }
     ];
 
     // --- 管理函數 ---
@@ -443,7 +442,7 @@
             </tr>`;
         });
 
-        // Event Row (放在成員與收入中間)
+        // Event Row
         html += `<tr class="row-event">
             <td class="col-name">一時支出(事件)</td>
             <td class="col-rate">-</td>
